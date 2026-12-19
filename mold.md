@@ -1,4 +1,4 @@
-# Mold: Contract Check Refunds (version 1)
+# Mold: Contract Check Refunds (version 2)
 
 Client: Contract check shop  
 Order: check-order-1
@@ -133,3 +133,13 @@ Marked **DEFAULT**: chosen by the harness because nobody said; confirm with the 
 - Id formats and example records: none given; ids are passed exactly as received.
 - Record field names are assumed because there is no sample: ticket {customer, order_id, channel, text, status, reply_count, merged_into}; payment {paid, refunded, credited, remaining}; refund result {refund_id}; refund.settled success status "settled".
 - The #approvals channel has not been confirmed to exist on the practice copy.
+
+## Change check-change-1 at 2026-01-05T09:02:30Z
+
+> From now on, post every refund in #approvals too.
+
+- UNCLEAR: No rule or policy value changed: the current mold already contains this order's exact wording as evidence for R6, with refund_notices_per_refund = 1 and refund_notice_channel = #approvals. This treats the order as already applied. If it is meant to ask for a second or different post, the client needs to say so.
+- UNCLEAR: code_change_needed = false assumes the live code already implements R6. The code was not inspected, so confirm with a test that each accepted refund produces exactly one post in #approvals.
+- UNCLEAR: "Every refund" is read as every refund this app makes. It is not stated whether refunds made by staff or other systems should also be posted; R6 does not cover them.
+- UNCLEAR: "From now on" is taken from the order's time, 2026-01-05T09:02:30Z. If the live app started posting notices later than that, it is not stated whether refunds made in between should be posted afterwards.
+- UNCLEAR: The #approvals channel has not been confirmed to exist on the practice copy.
