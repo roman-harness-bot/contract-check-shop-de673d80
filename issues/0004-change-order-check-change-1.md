@@ -6,3 +6,6 @@ GitHub: https://github.com/roman-harness-bot/contract-check-shop-de673d80/issues
 > From now on, post every refund in #approvals too.
 
 Virtual time: 2026-01-05T09:02:30Z. Applies to cases opened from then on.
+
+---
+Closed: Released from 81fdda9d4857; gate: passed
