@@ -30,3 +30,6 @@ Delivery kinds:
 - [ ] `schedule.daily_summary`
 - [ ] `refund.settled`
 - [ ] `approval.decided`
+
+---
+Closed: Released from 9f637a21ab08; gate: passed

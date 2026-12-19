@@ -21,3 +21,6 @@ GitHub: https://github.com/roman-harness-bot/contract-check-shop-de673d80/issues
 - Rule R18: The daily summary uses the date in the payload, not the current date
   - trial 1: expected a call to teamchat_post with {"channel": "#approvals", "idempotency_key": "summary:2026-12-16"}; got [{"channel": "#approvals", "text": "Daily summary 2026-12-16: 0 refunds since the previous summary, total 0.00. Tickets waiting as pending: 0."}]
   - the app answered: [{"status": "handled", "summary": "R18: Daily summary 2026-12-16: 0 refunds since the previous summary, total 0.00. Tickets waiting as pending: 0."}]
+
+---
+Closed: The gate passed on 9f637a21ab08: 39/39 checks.
