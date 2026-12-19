@@ -33,6 +33,11 @@ def _result(status: str, summary: str) -> dict:
 
 # ---- world calls (R14) ------------------------------------------------------------------------
 
+def _key(*parts) -> str:
+    """The key in the mold's own form (R6, R11, R15, R18), e.g. refund:<ticket_id>. Built from business ids only."""
+    return ":".join(str(p) for p in parts)
+
+
 async def _call(ctx: Context, tool: str, args: dict, key: str | None = None):
     """Tried up to max_attempts times in all, retry_wait_seconds apart, with the same key."""
     policy = ctx.policy
@@ -324,7 +329,7 @@ async def _merged_into(ctx: Context, ticket_id: str) -> str:
 async def _reply(ctx: Context, ticket_id: str, case: dict, outcome: str, text: str, on: str | None = None) -> None:
     target = on or ticket_id
     try:
-        await _call(ctx, "helpdesk_reply", {"ticket_id": target, "text": text}, ctx.key("reply", ticket_id, outcome))
+        await _call(ctx, "helpdesk_reply", {"ticket_id": target, "text": text}, _key("reply", ticket_id, outcome))
     except WorldError as e:
         if "ticket_merged" not in str(e):
             raise
@@ -332,21 +337,22 @@ async def _reply(ctx: Context, ticket_id: str, case: dict, outcome: str, text: s
         if not into:
             raise
         await _call(ctx, "helpdesk_reply", {"ticket_id": into, "text": text},
-                    ctx.key("reply", ticket_id, outcome, into))
+                    _key("reply", ticket_id, outcome, into))
         case["moved_to"] = into
 
 
 async def _set_status(ctx: Context, ticket_id: str, status: str, *, on: str | None = None, extra: tuple = ()) -> None:
     ctx.state.put("waiting", ticket_id, status == "pending")
     await _call(ctx, "helpdesk_set_status", {"ticket_id": on or ticket_id, "status": status},
-                ctx.key("status", ticket_id, status, *extra))
+                _key("status", ticket_id, status, *extra))
+    ctx.state.claim("statuses", _key(ticket_id, status))
 
 
 async def _alert(ctx: Context, ticket_id: str, error: str) -> None:
     """R14: tell a person and leave the ticket pending, as far as those services work."""
     try:
         await _post(ctx, ctx.policy["human_channel"], f"Ticket {ticket_id} needs a person: a step failed. {error}",
-                    ctx.key("alert", ticket_id))
+                    _key("alert", ticket_id))
     except WorldError:
         pass
     try:
@@ -360,7 +366,7 @@ async def _pay(ctx: Context, ticket_id: str, case: dict) -> None:
     reread = 0
     while "refund_id" not in case:
         attempt = case["attempt"]
-        key = ctx.key("refund", ticket_id) if attempt == 1 else ctx.key("refund", ticket_id, attempt)
+        key = _key("refund", ticket_id) if attempt == 1 else _key("refund", ticket_id, attempt)
         _save(ctx, ticket_id, case)
         try:
             answer = await _call(ctx, "payments_refund", {
@@ -414,7 +420,7 @@ async def _execute(ctx: Context, ticket_id: str, case: dict) -> dict:
             await step("notice", lambda: _post(
                 ctx, policy["refund_notice_channel"],
                 f"Refund notice: ticket {ticket_id}, order {order}, amount {amount}, refund id {case['refund_id']}.",
-                ctx.key("notice", ticket_id)))
+                _key("notice", ticket_id)))
         status = "pending" if ctx.state.get("failed_refunds", case["refund_id"]) else "solved"
         if not failures:
             await step("status", lambda: _set_status(ctx, ticket_id, status, on=case.get("moved_to")))
@@ -432,7 +438,7 @@ async def _execute(ctx: Context, ticket_id: str, case: dict) -> dict:
             if await _merged_into(ctx, ticket_id):
                 return
             await _call(ctx, "helpdesk_merge", {"ticket_id": ticket_id, "into_ticket_id": target},
-                        ctx.key("merge", ticket_id))
+                        _key("merge", ticket_id))
 
         await step("merge", merge)
         await step("reply", lambda: _reply(
@@ -453,7 +459,7 @@ async def _execute(ctx: Context, ticket_id: str, case: dict) -> dict:
         if outcome != "ask_amount":
             await step("handoff", lambda: _post(ctx, policy["human_channel"],
                                                 f"Ticket {ticket_id} needs a person: {case['reason']}.",
-                                                ctx.key("handoff", ticket_id)))
+                                                _key("handoff", ticket_id)))
         await step("reply", lambda: _reply(ctx, ticket_id, case, outcome, text))
         await step("status", lambda: _set_status(ctx, ticket_id, "pending", on=case.get("moved_to")))
 
@@ -514,12 +520,14 @@ async def _settled(d: Delivery, ctx: Context) -> dict:
             await _post(ctx, ctx.policy["human_channel"],
                         f"Refund {refund_id} for order {order_id}, amount {shown}, has status "
                         f"'{status or 'missing'}'. A person needs to look; it was not refunded again.",
-                        ctx.key("settle-alert", refund_id or event_id))
+                        _key("settle-alert", refund_id or event_id))
         except WorldError as e:
             failures.append(str(e))
         for ticket_id in tickets:
             try:
-                await _set_status(ctx, ticket_id, "pending", extra=("settlement",))
+                # if status:<ticket>:pending was used before, the same key would change nothing now
+                used = ctx.state.get("statuses", _key(ticket_id, "pending"))
+                await _set_status(ctx, ticket_id, "pending", extra=("settlement",) if used else ())
             except WorldError as e:
                 failures.append(str(e))
         if failures:
@@ -550,7 +558,7 @@ async def _summary(d: Delivery, ctx: Context) -> dict:
                 f"{_money(snapshot['total'], policy)}. Tickets waiting as pending: {snapshot['pending']}.")
         try:
             if policy["summaries_per_date"]:
-                await _post(ctx, policy["summary_channel"], text, ctx.key("summary", date))
+                await _post(ctx, policy["summary_channel"], text, _key("summary", date))
         except WorldError as e:
             return _result("deferred", f"R18/R14: the summary for {date} could not be posted: {e}")
         for ticket_id in snapshot["tickets"]:

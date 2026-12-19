@@ -12,8 +12,11 @@ class World:
         self.tickets = tickets or {}
         self.money = money or {}
         self.calls, self.seen, self.fail = [], {}, {}
+        self.keys = []
 
     async def call(self, tool, args, idempotency_key=None):
+        if idempotency_key:
+            self.keys.append((tool, idempotency_key))
         if idempotency_key in self.seen:
             return self.seen[idempotency_key]
         if self.fail.get(tool):
@@ -165,6 +168,22 @@ def test_settlement_summary_approval_unknown(run):
     assert len(w.of("teamchat_post")) == 3
     assert run(w, "approval.decided", event_id="e2", decision="approved")["status"] == "handled"
     assert run(w, "nope")["status"] == "rejected"
+
+
+def test_keys_are_the_molds(run):
+    w = World({"TK-1": ticket("refund please")}, {"HO-1": 1000})
+    run(w, ticket_id="TK-1")
+    run(w, "schedule.daily_summary", job="daily_summary", date="2026-03-01")
+    assert w.keys == [("payments_refund", "refund:TK-1"), ("helpdesk_reply", "reply:TK-1:refunded"),
+                      ("teamchat_post", "notice:TK-1"), ("helpdesk_set_status", "status:TK-1:solved"),
+                      ("teamchat_post", "summary:2026-03-01")]
+
+
+def test_second_refund_attempt_and_retry_keys(run):
+    w = World({"TK-1": ticket("refund 8.00")}, {"HO-1": 1000})
+    w.fail["payments_refund"] = ["503 unavailable", "exceeds_remaining"]
+    run(w, ticket_id="TK-1")
+    assert [k for t, k in w.keys if t == "payments_refund"] == ["refund:TK-1", "refund:TK-1", "refund:TK-1:2"]
 
 
 @pytest.mark.parametrize("text,spec", [
