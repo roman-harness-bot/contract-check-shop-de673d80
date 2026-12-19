@@ -1,0 +1,5 @@
+{
+  "schedule.daily_summary": {
+    "job": "daily_summary"
+  }
+}

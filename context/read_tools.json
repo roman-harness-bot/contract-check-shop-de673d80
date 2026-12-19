@@ -1,0 +1,6 @@
+[
+  "helpdesk_get_ticket",
+  "helpdesk_search",
+  "payments_get",
+  "teamchat_get_approval"
+]
